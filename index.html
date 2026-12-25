@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#176b55">
+<meta name="description" content="Private, local-first pharmacy batch expiry and return tracker.">
+<link rel="manifest" href="manifest.webmanifest">
+<title>ExpiryGuard</title>
+<style>
+:root{--green:#176b55;--green2:#e8f4ef;--ink:#1b2925;--muted:#64736d;--line:#e2e9e5;--bg:#f5f8f6;--amber:#a65b00;--amberbg:#fff3dc;--red:#b42318;--redbg:#ffebe9}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:var(--green);color:white;padding:18px 16px 16px;position:sticky;top:0;z-index:5;box-shadow:0 2px 8px #0001}
+.head{max-width:850px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{font-size:21px;margin:0}header small{opacity:.85}.wrap{max-width:850px;margin:auto;padding:16px 14px 92px}
+nav{display:flex;gap:7px;overflow:auto;padding:12px 0 4px;max-width:850px;margin:auto}
+nav button{white-space:nowrap;border:1px solid #ffffff55;background:#ffffff18;color:white;border-radius:999px;padding:8px 12px;font-weight:600}
+nav button.active{background:white;color:var(--green)}
+button,.btn{border:0;border-radius:10px;padding:11px 14px;background:var(--green);color:white;font:inherit;font-weight:650;cursor:pointer}
+button.secondary{background:var(--green2);color:var(--green)}button.ghost{background:#eef2ef;color:var(--ink)}button.danger{background:var(--redbg);color:var(--red)}
+button:disabled{opacity:.5;cursor:not-allowed}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.card{background:white;border:1px solid var(--line);border-radius:15px;padding:14px;margin:10px 0;box-shadow:0 1px 2px #00000005}
+.stat strong{font-size:27px;display:block}.muted,small{color:var(--muted)}.stat small{font-size:12px}
+h2{font-size:18px;margin:18px 0 8px}h3{font-size:15px;margin:0 0 7px}
+label{display:block;font-weight:650;font-size:13px;margin:10px 0 5px}
+input,select,textarea{width:100%;border:1px solid #ccd8d1;border-radius:9px;background:white;padding:11px;font:inherit;color:var(--ink)}
+textarea{min-height:80px} .row{display:flex;gap:9px;align-items:center}.row>*{flex:1}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.badge{display:inline-block;border-radius:99px;padding:3px 8px;font-size:11px;font-weight:750;background:var(--green2);color:var(--green)}
+.badge.warn{background:var(--amberbg);color:var(--amber)}.badge.red{background:var(--redbg);color:var(--red)}
+.item{border-bottom:1px solid var(--line);padding:12px 0}.item:last-child{border:0}.itemtop{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;padding:9px 5px;border-bottom:1px solid var(--line);vertical-align:top}
+.hidden{display:none!important}.note{background:#eef5f1;border-radius:10px;padding:11px;color:#38554a;font-size:13px}
+.warnnote{background:var(--amberbg);border-radius:10px;padding:11px;color:#744300;font-size:13px}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
+@media(min-width:650px){.grid{grid-template-columns:repeat(4,1fr)}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}}
+</style>
+</head>
+<body>
+<header>
+ <div class="head"><div><h1>ExpiryGuard</h1><small>Pharmacy batch expiry manager</small></div><button class="secondary" id="installBtn" hidden>Install app</button></div>
+ <nav id="nav">
+  <button data-tab="dashboard" class="active">Dashboard</button><button data-tab="add">Add batch</button><button data-tab="scan">Scan invoice</button><button data-tab="batches">Batch register</button><button data-tab="returns">Returns</button><button data-tab="backup">Backup</button>
+ </nav>
+</header>
+<main class="wrap">
+<section id="dashboard">
+ <div class="grid">
+  <div class="card stat"><small>Registered batches</small><strong id="sTotal">0</strong></div>
+  <div class="card stat"><small>Expiry alerts</small><strong id="sAlerts">0</strong></div>
+  <div class="card stat"><small>Need quantity check</small><strong id="sCheck">0</strong></div>
+  <div class="card stat"><small>Pending return units</small><strong id="sPending">0</strong></div>
+ </div>
+ <div class="card"><h2>Needs attention</h2><div id="attention"></div></div>
+ <div class="note">Expiry dates printed as MM/YY are treated as expiring at the end of that month. Reminder milestones are calculated from the first day of the expiry month, conservatively.</div>
+ <div class="actions"><button id="notifyBtn">Enable notifications</button><button class="secondary" id="checkBtn">Check reminders now</button></div>
+ <p class="muted" id="notifyState"></p>
+</section>
+
+<section id="add" class="hidden">
+ <h2>Add a batch manually</h2>
+ <div class="card">
+  <form id="batchForm">
+   <div class="formgrid">
+    <div><label>Product name *</label><input name="product" required placeholder="e.g. Medicine name"></div>
+    <div><label>Batch number *</label><input name="batch" required></div>
+    <div><label>Expiry month *</label><input name="expiry" type="month" required></div>
+    <div><label>Quantity received (reference only)</label><input name="received" type="number" min="0" step="1" value="0"></div>
+    <div><label>Distributor</label><input name="distributor"></div>
+    <div><label>Invoice number</label><input name="invoice"></div>
+    <div><label>Invoice date</label><input name="invoiceDate" type="date"></div>
+    <div><label>Pack size</label><input name="pack" placeholder="e.g. 100 ml"></div>
+   </div>
+   <p class="muted">Quantity received is stored for reference. ExpiryGuard does not track sales or calculate remaining stock.</p>
+   <button type="submit">Save batch</button>
+  </form>
+ </div>
+</section>
+
+<section id="scan" class="hidden">
+ <h2>Scan distributor invoice</h2>
+ <div class="card">
+  <p>Choose a clear invoice photo. OCR runs in your browser using Tesseract.js (internet is needed to load the OCR library). The extracted text is only a suggestion: verify every field before saving.</p>
+  <label>Invoice photograph or image</label><input id="invoiceFile" type="file" accept="image/*" capture="environment">
+  <div class="actions"><button id="runOcr">Read invoice</button></div><p id="ocrStatus" class="muted"></p>
+  <label>Raw OCR text (you can correct it)</label><textarea id="ocrText" placeholder="Extracted invoice text appears here..."></textarea>
+  <div class="actions"><button class="secondary" id="parseOcr">Prepare editable batch fields</button></div>
+ </div>
+ <div id="ocrReview" class="card hidden">
+  <h3>Review extracted details</h3>
+  <p class="warnnote">OCR may misread product names, batch numbers and dates. Nothing is saved until you confirm and correct the fields.</p>
+  <form id="ocrForm">
+   <div class="formgrid">
+    <div><label>Distributor</label><input name="distributor"></div>
+    <div><label>Invoice number</label><input name="invoice"></div>
+    <div><label>Invoice date</label><input name="invoiceDate" type="date"></div>
+    <div><label>Product name *</label><input name="product" required></div>
+    <div><label>Batch number *</label><input name="batch" required></div>
+    <div><label>Expiry month *</label><input name="expiry" type="month" required></div>
+    <div><label>Quantity received</label><input name="received" type="number" min="0" value="0"></div>
+    <div><label>Pack size</label><input name="pack"></div>
+   </div>
+   <button type="submit">Confirm and save this batch</button>
+  </form>
+ </div>
+</section>
+
+<section id="batches" class="hidden">
+ <h2>Batch register</h2>
+ <input id="search" placeholder="Search product, batch or distributor">
+ <div id="batchList" class="card"></div>
+</section>
+
+<section id="returns" class="hidden">
+ <h2>Return management</h2>
+ <div class="note">When a batch approaches expiry, physically check the shop and enter the quantity still available. Sold units are not tracked. Only the quantity you manually confirm is eligible for return.</div>
+ <div id="returnList" class="card"></div>
+</section>
+
+<section id="backup" class="hidden">
+ <h2>Backup and restore</h2>
+ <div class="card">
+  <h3>Export backup</h3><p>Download a backup file and save it to Google Drive using your phone's file picker. Keep backups somewhere safe.</p>
+  <button id="exportBtn">Download backup file</button>
+  <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+  <h3>Restore backup</h3><p class="muted">Restoring replaces the current local data. Export a backup first if you need to keep it.</p>
+  <input id="restoreFile" type="file" accept=".json,application/json">
+  <div class="actions"><button class="danger" id="restoreBtn">Validate and restore</button></div>
+ </div>
+ <div class="card"><h3>Data and privacy</h3><p>Records are stored in this browser on this device. Clearing browser data or uninstalling the browser may remove them. There is no automatic cloud sync. Use backups regularly.</p></div>
+</section>
+<footer>ExpiryGuard · Local-first · No sales tracking</footer>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script>
+const DB_NAME='ExpiryGuardDB', STORE='batches'; let db, deferredPrompt=null;
+const $=id=>document.getElementById(id);
+function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,1);req.onupgradeneeded=()=>{const d=req.result; if(!d.objectStoreNames.contains(STORE)){const s=d.createObjectStore(STORE,{keyPath:'id'});s.createIndex('product','product');s.createIndex('expiry','expiry');}};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
+function all(){return new Promise((res,rej)=>{const t=db.transaction(STORE,'readonly').objectStore(STORE).getAll();t.onsuccess=()=>res(t.result);t.onerror=()=>rej(t.error);});}
+function put(x){return new Promise((res,rej)=>{const t=db.transaction(STORE,'readwrite');t.objectStore(STORE).put(x);t.oncomplete=()=>res();t.onerror=()=>rej(t.error);});}
+function del(id){return new Promise((res,rej)=>{const t=db.transaction(STORE,'readwrite');t.objectStore(STORE).delete(id);t.oncomplete=()=>res();t.onerror=()=>rej(t.error);});}
+function uid(){return crypto.randomUUID?crypto.randomUUID():'b'+Date.now()+Math.random().toString(16).slice(2);}
+function monthStart(v){return new Date(Number(v.slice(0,4)),Number(v.slice(5,7))-1,1);}
+function daysToExpiry(v){return Math.ceil((monthStart(v)-new Date(new Date().toDateString()))/86400000);}
+function dateLabel(v){const [y,m]=v.split('-');return new Date(+y,+m-1,1).toLocaleDateString('en-IN',{month:'short',year:'numeric'});}
+function statusFor(x){const d=daysToExpiry(x.expiry);if(d<0)return ['Expired','red'];if(d<=30)return ['Within 30 days','red'];if(d<=60)return ['Within 60 days','warn'];if(d<=90)return ['Within 90 days','warn'];return ['Active',''];}
+function safe(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function formObj(form){return Object.fromEntries(new FormData(form).entries());}
+async function refresh(){
+ const xs=await all();const alerts=xs.filter(x=>daysToExpiry(x.expiry)<=90 && x.returnStatus!=='fully_returned' && x.returnStatus!=='not_accepted');
+ const needs=alerts.filter(x=>x.available===null||x.available===undefined);
+ const pending=xs.reduce((a,x)=>a+Math.max(0,(Number(x.available)||0)-(Number(x.returned)||0)),0);
+ $('sTotal').textContent=xs.length;$('sAlerts').textContent=alerts.length;$('sCheck').textContent=needs.length;$('sPending').textContent=pending;
+ $('attention').innerHTML=alerts.length?alerts.sort((a,b)=>daysToExpiry(a.expiry)-daysToExpiry(b.expiry)).slice(0,8).map(x=>`<div class="item"><div class="itemtop"><b>${safe(x.product)}</b><span class="badge ${statusFor(x)[1]}">${statusFor(x)[0]}</span></div><small>Batch ${safe(x.batch)} · Expiry ${dateLabel(x.expiry)} · ${safe(x.distributor||'No distributor')}</small></div>`).join(''):'<p class="muted">No batches currently require expiry attention.</p>';
+ const q=($('search')?.value||'').toLowerCase();
+ $('batchList').innerHTML=xs.filter(x=>[x.product,x.batch,x.distributor].join(' ').toLowerCase().includes(q)).sort((a,b)=>a.expiry.localeCompare(b.expiry)).map(x=>`<div class="item"><div class="itemtop"><b>${safe(x.product)}</b><span class="badge ${statusFor(x)[1]}">${statusFor(x)[0]}</span></div><small>Batch ${safe(x.batch)} · Expiry ${dateLabel(x.expiry)} · Received ${x.received||0}</small><small>${safe(x.distributor||'No distributor')} · Invoice ${safe(x.invoice||'—')}</small><div class="actions"><button class="secondary" onclick="editBatch('${x.id}')">Manage return</button><button class="ghost" onclick="removeBatch('${x.id}')">Delete</button></div></div>`).join('')||'<p class="muted">No batches found. Add a batch or scan an invoice.</p>';
+ $('returnList').innerHTML=xs.filter(x=>daysToExpiry(x.expiry)<=120||x.returnStatus).sort((a,b)=>a.expiry.localeCompare(b.expiry)).map(x=>`<div class="item"><b>${safe(x.product)}</b><small>Batch ${safe(x.batch)} · Expiry ${dateLabel(x.expiry)} · Received ${x.received||0}</small><small>Status: ${safe(x.returnStatus||'pending_check')}</small><div class="actions"><button class="secondary" onclick="editBatch('${x.id}')">Physical check / update return</button></div></div>`).join('')||'<p class="muted">No return items yet.</p>';
+}
+async function saveForm(form){const o=formObj(form);const x={id:uid(),product:o.product.trim(),batch:o.batch.trim(),expiry:o.expiry,received:Number(o.received)||0,distributor:o.distributor||'',invoice:o.invoice||'',invoiceDate:o.invoiceDate||'',pack:o.pack||'',createdAt:new Date().toISOString(),available:null,returned:0,returnStatus:'pending_check',returnHistory:[],reminded:[]};await put(x);form.reset();await refresh();showTab('batches');alert('Batch saved.');}
+$('batchForm').onsubmit=e=>{e.preventDefault();saveForm(e.target)};
+$('ocrForm').onsubmit=e=>{e.preventDefault();const o=formObj(e.target);const x={id:uid(),product:o.product.trim(),batch:o.batch.trim(),expiry:o.expiry,received:Number(o.received)||0,distributor:o.distributor||'',invoice:o.invoice||'',invoiceDate:o.invoiceDate||'',pack:o.pack||'',createdAt:new Date().toISOString(),available:null,returned:0,returnStatus:'pending_check',returnHistory:[],reminded:[]};put(x).then(()=>{refresh();showTab('batches');alert('Verified batch saved.');});};
+window.editBatch=async id=>{const x=(await all()).find(v=>v.id===id);if(!x)return;const avail=prompt('Physically count units still available for return. Do not estimate from sales.',x.available??'');if(avail===null)return;const n=Number(avail);if(!Number.isInteger(n)||n<0){alert('Enter a whole number of 0 or more.');return;}const ret=prompt('Total units accepted/returned by distributor so far:',x.returned||0);if(ret===null)return;const r=Number(ret);if(!Number.isInteger(r)||r<0||r>n){alert('Returned quantity must be between 0 and the physically available quantity.');return;}const st=prompt('Return status: pending_check, quantity_checked, distributor_contacted, return_arranged, partially_returned, fully_returned, not_accepted',r===n&&n>0?'fully_returned':r>0?'partially_returned':'quantity_checked');if(st===null)return;x.available=n;x.returned=r;x.returnStatus=st;x.returnHistory=x.returnHistory||[];x.returnHistory.push({date:new Date().toISOString(),available:n,returned:r,status:st});await put(x);refresh();};
+window.removeBatch=async id=>{if(confirm('Delete this batch record?')){await del(id);refresh();}};
+$('search').oninput=refresh;
+function showTab(t){document.querySelectorAll('main section').forEach(s=>s.classList.toggle('hidden',s.id!==t));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));if(t==='dashboard'||t==='batches'||t==='returns')refresh();}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+$('runOcr').onclick=async()=>{const f=$('invoiceFile').files[0];if(!f){alert('Choose an invoice photo first.');return;}if(!window.Tesseract){$('ocrStatus').textContent='OCR library could not load. Check internet and try again, or type details manually.';return;}$('ocrStatus').textContent='Reading invoice…';try{const r=await Tesseract.recognize(f,'eng',{logger:m=>{if(m.status)$('ocrStatus').textContent=m.status+' '+Math.round((m.progress||0)*100)+'%';}});$('ocrText').value=r.data.text;$('ocrStatus').textContent='Text extracted. Please review carefully; OCR can misread printed details.';}catch(e){$('ocrStatus').textContent='Could not read image. You can enter the batch manually.';}};
+$('parseOcr').onclick=()=>{const t=$('ocrText').value;const lines=t.split(/\n/).map(s=>s.trim()).filter(Boolean);const find=(re)=>{const m=t.match(re);return m?m[1].trim():''};const exp=find(/\b(0?[1-9]|1[0-2])\s*[\/.-]\s*(20\d{2}|\d{2})\b/);let expiry='';if(exp){const m=t.match(/\b(0?[1-9]|1[0-2])\s*[\/.-]\s*(20\d{2}|\d{2})\b/);let yy=m[2].length===2?'20'+m[2]:m[2];expiry=yy+'-'+m[1].padStart(2,'0');}
+ $('ocrForm').elements.distributor.value='';$('ocrForm').elements.invoice.value='';$('ocrForm').elements.invoiceDate.value='';$('ocrForm').elements.product.value='';$('ocrForm').elements.batch.value='';$('ocrForm').elements.expiry.value=expiry;$('ocrForm').elements.received.value='';$('ocrForm').elements.pack.value='';$('ocrReview').classList.remove('hidden');$('ocrReview').scrollIntoView({behavior:'smooth'});alert('OCR text is ready. Please fill or correct every field; no values are assumed to be verified.');};
+$('exportBtn').onclick=async()=>{const data={app:'ExpiryGuard',version:1,exportedAt:new Date().toISOString(),batches:await all()};const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='expiryguard-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(a.href);};
+$('restoreBtn').onclick=async()=>{const f=$('restoreFile').files[0];if(!f){alert('Choose a backup JSON file.');return;}try{const data=JSON.parse(await f.text());if(data.app!=='ExpiryGuard'||!Array.isArray(data.batches)||!confirm('This replaces all current ExpiryGuard records. Continue?'))return;const valid=data.batches.every(x=>x.id&&x.product&&x.batch&&/^\d{4}-\d{2}$/.test(x.expiry));if(!valid){alert('Backup validation failed. No data changed.');return;}const tx=db.transaction(STORE,'readwrite');const s=tx.objectStore(STORE);s.clear();data.batches.forEach(x=>s.put(x));tx.oncomplete=()=>{refresh();alert('Backup restored.');};}catch(e){alert('Could not read this backup file.');}};
+$('notifyBtn').onclick=async()=>{if(!('Notification'in window)){alert('Notifications are not supported by this browser.');return;}const p=await Notification.requestPermission();$('notifyState').textContent='Notification permission: '+p;};
+$('checkBtn').onclick=async()=>{const xs=await all();let count=0;for(const x of xs){const d=daysToExpiry(x.expiry);for(const milestone of [90,60,30]){if(d<=milestone&&d>milestone-1&&!(x.reminded||[]).includes(milestone)){if('Notification'in window&&Notification.permission==='granted'){new Notification('ExpiryGuard: '+milestone+'-day alert',{body:x.product+' · Batch '+x.batch+' · Expiry '+dateLabel(x.expiry)});}x.reminded=x.reminded||[];x.reminded.push(milestone);await put(x);count++;}}}refresh();alert(count?'Reminder check completed. '+count+' new notification(s) triggered.':'Reminder check completed. No new milestone alerts today.');};
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;$('installBtn').hidden=false;});$('installBtn').onclick=async()=>{if(deferredPrompt){deferredPrompt.prompt();deferredPrompt=null;}};
+(async()=>{db=await openDB();await refresh();if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});})();
+</script>
+</body></html>
