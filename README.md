@@ -1,20 +1,32 @@
-# ExpiryGuard PWA
+# ExpiryGuard – Manual Invoice Entry
 
-A local-first Android-friendly prototype for batch expiry and distributor return tracking.
+A local-first pharmacy batch expiry and distributor-return tracker. No OCR, paid APIs, backend, or cloud database is used.
 
-## Run / install
-1. Upload `index.html`, `manifest.webmanifest`, and `sw.js` to a static HTTPS host (for example, a GitHub Pages repository).
-2. Open the HTTPS site in Chrome on the Android phone.
-3. Use Chrome menu -> Add to Home screen / Install app.
-4. Add a test batch and verify the details before entering real records.
+## Deploy on GitHub Pages
+1. Extract this ZIP.
+2. Upload the contents of this folder (index.html, manifest.webmanifest, sw.js, README.md) to the root of your GitHub repository.
+3. In Settings → Pages, select Deploy from a branch, `main`, and `/(root)`.
+4. Open the published HTTPS URL.
 
-## Important limitations in this first prototype
-- Records are stored in the browser's IndexedDB on this device. They do not sync between devices. Export JSON regularly and save it to Google Drive; restore it on the same or another device when needed.
-- OCR uses Tesseract.js loaded from a CDN, so invoice reading requires internet. OCR only provides raw text; the current prototype deliberately requires manual entry/verification of every structured field and does not guess product or batch details.
-- Browser/PWA notifications are not guaranteed to run at exact scheduled times when the app is closed. Open the app and use “Check reminders now”; for reliable daily background notifications a native Android wrapper or a separate scheduled service is needed.
-- Expiry month is recorded as YYYY-MM. The alert calculation uses the first day of that month as the conservative reference date. Validate this policy against distributor return terms.
-- Quantity received is informational only. No sales or stock balance is calculated. At return time, enter physically checked quantity available and accepted/returned quantity.
-- This is a prototype, not a regulated pharmacy inventory system. Test with dummy data and keep separate records until the workflow is proven.
+## Add an invoice
+1. Open **Add invoice**.
+2. Enter distributor, invoice number, and invoice date once.
+3. Enter the first product's name, batch number, expiry month, quantity received, and pack size.
+4. Choose **+ Add another product** for every additional product/batch on the same invoice.
+5. Select **Save all products**. Every row becomes its own batch record, linked to the invoice details.
+6. Product name, batch number and expiry month are required. MRP is not collected.
+
+## Returns
+When an item approaches expiry, open Returns or Batch register and select Physical check / update return. Enter the quantity physically counted in the shop; do not estimate it from sales. Then enter the quantity accepted/returned and status.
 
 ## Backup
-Use Backup -> Download backup file. Save the JSON file to Google Drive. Restore replaces current records after validation and confirmation.
+Records are saved automatically in IndexedDB on the device when you press **Save all products**. You do not need to export a backup after every invoice. Export a JSON backup weekly and after a large data-entry session, and save it in a safe place such as Google Drive. Also export before clearing browser data, changing devices, or restoring another backup.
+
+To restore, select the JSON backup and choose Validate and restore. Restore replaces the current records on that device. To move data to another phone, export on the first device and restore on the second. There is no automatic sync.
+
+## Privacy and limitations
+- Records stay in the browser storage on the device. GitHub Pages hosts only the app code; it does not receive the batch records.
+- Clearing browser/site data or uninstalling the browser can remove local records.
+- The app has no sales tracking and never estimates remaining stock.
+- Reminder checks are manual when the app is opened; reliable scheduled background notifications are not guaranteed.
+- Test with dummy records before relying on it for real pharmacy operations.
